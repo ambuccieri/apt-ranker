@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Apartment Ranker</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f5; color: #1a1a1a; min-height: 100vh; }
+  .app { max-width: 680px; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
+  .header { margin-bottom: 1.5rem; }
+  .title { font-size: 20px; font-weight: 600; color: #1a1a1a; }
+  .subtitle { font-size: 13px; color: #888; margin-top: 3px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 1.25rem; flex-wrap: wrap; }
+  .tab { padding: 7px 16px; border: 1px solid #ddd; border-radius: 8px; background: #fff; cursor: pointer; font-size: 13px; color: #666; }
+  .tab.active { background: #1a1a1a; color: #fff; border-color: #1a1a1a; font-weight: 500; }
+  .view { display: none; }
+  .view.active { display: block; }
+  .who-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 1.25rem; background: #fff; border: 1px solid #e8e8e8; border-radius: 10px; padding: 10px 14px; flex-wrap: wrap; }
+  .who-label { font-size: 13px; color: #888; }
+  .who-btn { padding: 6px 16px; border: 1px solid #ddd; border-radius: 8px; background: transparent; cursor: pointer; font-size: 13px; color: #666; }
+  .who-btn.active { background: #1a1a1a; color: #fff; border-color: #1a1a1a; font-weight: 500; }
+  .refresh-btn { margin-left: auto; font-size: 12px; color: #007AFF; cursor: pointer; background: none; border: none; padding: 0; }
+  .apt-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 1rem; }
+  .apt-card { background: #fff; border: 1px solid #e8e8e8; border-radius: 12px; padding: 1rem 1.25rem; cursor: pointer; transition: border-color 0.15s; }
+  .apt-card:hover { border-color: #bbb; }
+  .apt-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+  .apt-name { font-size: 15px; font-weight: 600; color: #1a1a1a; }
+  .apt-sub { font-size: 12px; color: #888; margin-top: 3px; }
+  .scores-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .score-pill { display: flex; flex-direction: column; align-items: center; padding: 6px 12px; border-radius: 8px; background: #f5f5f5; min-width: 58px; }
+  .score-pill-label { font-size: 10px; color: #aaa; margin-bottom: 2px; text-transform: uppercase; letter-spacing: 0.3px; }
+  .score-pill-val { font-size: 16px; font-weight: 600; color: #1a1a1a; }
+  .score-pill.combined { background: #1a1a1a; }
+  .score-pill.combined .score-pill-label { color: #888; }
+  .score-pill.combined .score-pill-val { color: #fff; }
+  .empty-state { text-align: center; padding: 3rem 1rem; color: #aaa; font-size: 14px; background: #fff; border-radius: 12px; border: 1px solid #e8e8e8; }
+  .empty-icon { font-size: 32px; margin-bottom: 8px; }
+  .btn { padding: 8px 18px; border: 1px solid #ddd; border-radius: 8px; background: #fff; cursor: pointer; font-size: 13px; color: #1a1a1a; font-weight: 500; }
+  .btn:hover { background: #f5f5f5; }
+  .btn-primary { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+  .btn-primary:hover { background: #333; }
+  .btn-danger { color: #e53e3e; border-color: #fca5a5; }
+  .btn-danger:hover { background: #fff5f5; }
+  .card { background: #fff; border: 1px solid #e8e8e8; border-radius: 12px; padding: 1.25rem; margin-bottom: 1rem; }
+  .form-row { margin-bottom: 1rem; }
+  .form-label { font-size: 12px; color: #888; margin-bottom: 5px; display: block; font-weight: 500; text-transform: uppercase; letter-spacing: 0.3px; }
+  input[type=text], input[type=number] { width: 100%; padding: 9px 12px; border: 1px solid #ddd; border-radius: 8px; background: #fff; color: #1a1a1a; font-size: 14px; outline: none; }
+  input[type=text]:focus, input[type=number]:focus { border-color: #1a1a1a; }
+  .price-row { display: flex; gap: 10px; }
+  .price-row input { flex: 1; }
+  .price-preview { font-size: 12px; color: #888; margin-top: 5px; }
+  .score-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 1rem; }
+  @media (max-width: 480px) { .score-grid { grid-template-columns: 1fr; } }
+  .score-item { background: #f9f9f9; border-radius: 10px; padding: 12px; border: 1px solid #eee; }
+  .score-item.auto { border-color: #bfdbfe; background: #eff6ff; }
+  .score-item-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+  .cat-name { font-size: 13px; font-weight: 500; color: #1a1a1a; }
+  .cat-score { font-size: 18px; font-weight: 600; color: #1a1a1a; }
+  .cat-desc { font-size: 11px; color: #888; margin: 4px 0 6px; min-height: 30px; line-height: 1.4; font-style: italic; }
+  .cat-weight { font-size: 11px; color: #bbb; margin-top: 4px; }
+  .auto-tag { font-size: 10px; color: #3b82f6; margin-bottom: 3px; font-weight: 500; }
+  input[type=range] { width: 100%; accent-color: #1a1a1a; }
+  .section-head { font-size: 13px; font-weight: 600; color: #888; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.4px; }
+  .edit-actions { display: flex; gap: 8px; margin-top: 1rem; flex-wrap: wrap; }
+  .rankings-table { width: 100%; border-collapse: collapse; }
+  .rankings-table th { font-size: 11px; color: #aaa; font-weight: 500; text-align: left; padding: 6px 10px; border-bottom: 1px solid #f0f0f0; text-transform: uppercase; letter-spacing: 0.3px; }
+  .rankings-table td { padding: 12px 10px; border-bottom: 1px solid #f5f5f5; font-size: 14px; vertical-align: middle; }
+  .rank-num { font-size: 13px; color: #bbb; font-weight: 600; }
+  .bar-wrap { height: 5px; background: #f0f0f0; border-radius: 3px; width: 60px; }
+  .bar-fill { height: 5px; border-radius: 3px; background: #1a1a1a; }
+  .diff-badge { font-size: 10px; padding: 2px 7px; border-radius: 6px; background: #fef3c7; color: #92400e; margin-left: 6px; font-weight: 500; }
+  .weight-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .weight-label { font-size: 14px; color: #1a1a1a; width: 170px; flex-shrink: 0; }
+  .weight-val { font-size: 13px; color: #888; width: 28px; text-align: right; }
+  .weight-note { font-size: 12px; color: #aaa; margin-top: 10px; line-height: 1.5; }
+  .actions-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 1rem; }
+  .sync-status { font-size: 11px; color: #aaa; margin-left: auto; display: flex; align-items: center; gap: 4px; }
+  .sync-dot { width: 6px; height: 6px; border-radius: 50%; background: #22c55e; }
+  .sync-dot.syncing { background: #f59e0b; }
+  .add-btn-row { margin-top: 0.5rem; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+      <div>
+        <div class="title">🏠 Apartment Ranker</div>
+        <div class="subtitle">Score together, decide together</div>
+      </div>
+      <div class="sync-status" id="sync-status"><div class="sync-dot" id="sync-dot"></div><span id="sync-text">Connected</span></div>
+    </div>
+  </div>
+
+  <div class="who-bar">
+    <span class="who-label">Scoring as:</span>
+    <button class="who-btn active" id="btn-p1" onclick="setUser('p1')">Partner 1</button>
+    <button class="who-btn" id="btn-p2" onclick="setUser('p2')">Partner 2</button>
+    <button class="refresh-btn" onclick="loadFromFirebase()">↻ Refresh</button>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="showView('list',event)">Apartments</button>
+    <button class="tab" onclick="showView('rankings',event)">Rankings</button>
+    <button class="tab" onclick="showView('weights',event)">Weights</button>
+  </div>
+
+  <!-- APARTMENTS VIEW -->
+  <div id="view-list" class="view active">
+    <div id="apt-list" class="apt-list"></div>
+    <div class="add-btn-row">
+      <button class="btn btn-primary" onclick="showAdd()">+ Add apartment</button>
+    </div>
+    <div id="add-form" style="display:none; margin-top:1rem;">
+      <div class="card">
+        <div class="form-row">
+          <label class="form-label">Name / Address</label>
+          <input type="text" id="apt-name-input" placeholder="e.g. 123 Main St #4B" />
+        </div>
+        <div class="form-row">
+          <label class="form-label">Notes (optional)</label>
+          <input type="text" id="apt-notes-input" placeholder="e.g. Spanish duplex, 2bd/1ba" />
+        </div>
+        <div class="form-row">
+          <label class="form-label">Rent & Square Footage (auto-calculates price score)</label>
+          <div class="price-row">
+            <input type="number" id="apt-rent" placeholder="Rent $" min="0" oninput="updatePricePreview()" />
+            <input type="number" id="apt-sqft" placeholder="Sq ft" min="0" oninput="updatePricePreview()" />
+          </div>
+          <div class="price-preview" id="price-calc-preview"></div>
+        </div>
+        <p class="section-head" id="scoring-as-label">Partner 1 Scores</p>
+        <div class="score-grid" id="score-inputs"></div>
+        <div class="edit-actions">
+          <button class="btn btn-primary" onclick="saveApt()">Save</button>
+          <button class="btn" onclick="hideAdd()">Cancel</button>
+          <button class="btn btn-danger" id="delete-btn" onclick="deleteApt()" style="display:none;">Delete</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RANKINGS VIEW -->
+  <div id="view-rankings" class="view">
+    <div class="card" style="padding:0; overflow:hidden;">
+      <table class="rankings-table">
+        <thead><tr>
+          <th>#</th><th>Apartment</th><th>Combined</th><th>P1</th><th>P2</th><th></th>
+        </tr></thead>
+        <tbody id="rankings-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- WEIGHTS VIEW -->
+  <div id="view-weights" class="view">
+    <div class="card">
+      <div id="weights-inputs"></div>
+      <p class="weight-note">Weights are relative — Price at 3× counts 3× as much as a 1× category. Applies to both partners equally.</p>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="saveWeights()">Save weights</button>
+        <button class="btn" onclick="resetWeights()">Reset to defaults</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, set, onValue, get } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+// ── FIREBASE CONFIG ──────────────────────────────────────────────
+const firebaseConfig = {
+  apiKey: "AIzaSyArG0bZPaBpOnDSsHEeu3JXbSVtkaZh80E",
+  authDomain: "apartment-ranker-90de2.firebaseapp.com",
+  databaseURL: "https://apartment-ranker-90de2-default-rtdb.firebaseio.com",
+  projectId: "apartment-ranker-90de2",
+  storageBucket: "apartment-ranker-90de2.firebasestorage.app",
+  messagingSenderId: "256808344715",
+  appId: "1:256808344715:web:d6111f0b77c04842a7c88e",
+  measurementId: "G-2R1VJKXME5"
+};
+// ────────────────────────────────────────────────────────────────
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+const CATEGORIES = [
+  { id:'price',    label:'Price',           auto:true  },
+  { id:'location', label:'Location' },
+  { id:'light',    label:'Natural light' },
+  { id:'airflow',  label:'Airflow' },
+  { id:'bedrooms', label:'Bedrooms' },
+  { id:'bathrooms',label:'Bathrooms' },
+  { id:'outdoor',  label:'Outdoor space' },
+  { id:'storage',  label:'Storage / closets' },
+  { id:'layout',   label:'Layout' },
+  { id:'charm',    label:'Charm' },
+  { id:'kitchen',  label:'Kitchen' },
+  { id:'building', label:'Building type' },
+  { id:'laundry',  label:'Laundry' },
+  { id:'parking',  label:'Parking' },
+];
+
+const DEFAULT_WEIGHTS = {
+  price:3, location:2.5, light:2, airflow:2, bedrooms:2,
+  bathrooms:1.5, outdoor:1.5, storage:1.5, layout:1.5,
+  charm:1, kitchen:1, building:1, laundry:1, parking:1
+};
+
+const DESCRIPTORS = {
+  price:{ 10:'Excellent affordability + great value per sqft', 9:'Very affordable + strong value per sqft', 8:'Affordable + good value per sqft', 7:'Reasonable rent + decent value per sqft', 6:'Slightly above target but fair value per sqft', 5:'Above target rent, average value per sqft', 4:'Pricey, limited value per sqft', 3:'Hard to justify — high rent and poor value', 2:'Expensive with weak value per sqft', 1:'Way over budget' },
+  bedrooms:{ 10:'3+ beds, all spacious and well proportioned', 9:'2 beds, both large and excellent', 8:'2 beds, both spacious and well proportioned', 7:'2 beds, good size', 6:'2 beds, one is small or compromised', 5:'1 bed, large and excellent quality', 4:'1 bed, good size', 3:'1 bed, small or compromised', 2:'Studio with defined sleeping area', 1:'Studio or doesn\'t meet needs' },
+  bathrooms:{ 10:'2+ baths, at least one with a tub, great size and storage', 9:'2+ baths, great size and storage, no tub', 8:'2 baths, decent size, at least one with a tub', 7:'2 baths, decent size, no tub', 6:'1.5 baths, at least one with a tub, good storage', 5:'1.5 baths, no tub or limited storage', 4:'1 full bath, separate shower and tub, good storage', 3:'1 full bath, decent size, limited storage', 2:'1 small bath, shower only', 1:'Doesn\'t meet needs' },
+  laundry:{ 10:'Dedicated laundry room, full size machines, ample shelving', 9:'Dedicated laundry room or large closet, full size, some shelving', 8:'Large laundry closet, full size side by side, some storage', 7:'Laundry closet, full size stacked, some storage', 6:'Laundry closet, full size stacked, no storage', 5:'In kitchen or hallway, full size, feels intentional', 4:'In kitchen, feels like an afterthought', 3:'Stacked closet, combo washer/dryer, some storage', 2:'Combo washer/dryer only, no storage', 1:'Doesn\'t meet needs' },
+  light:{ 10:'Ample light from all sides, bright throughout the day', 9:'Light from multiple sides, very bright in all main areas', 8:'Light from multiple sides, bright in main living areas', 7:'Good light in most rooms', 6:'Good light in some rooms, darker in others', 5:'Moderate light, mostly one direction', 4:'Limited natural light, mostly one direction', 3:'Minimal light, feels dim', 2:'Very little natural light, feels dark throughout', 1:'No meaningful natural light' },
+  airflow:{ 10:'Large windows and doors on multiple sides, excellent cross breeze', 9:'Large windows multiple sides, great airflow', 8:'Good sized windows on multiple sides, decent cross breeze', 7:'Multiple windows, moderate airflow', 6:'Adequate windows, some airflow but limited', 5:'Decent windows, mostly one direction', 4:'Small or few windows, minimal airflow', 3:'Very limited windows, rarely breezy', 2:'Stuffy, almost no airflow', 1:'No meaningful airflow' },
+  outdoor:{ 10:'Private yard, patio or deck — usable and spacious', 9:'Private patio or deck, good size', 8:'Private patio or deck, smaller but functional', 7:'Private grass or garden area', 6:'Shared yard, well maintained and usable', 5:'Shared outdoor space, decent quality', 4:'Rooftop access, shared', 3:'Small shared courtyard or common area', 2:'Minimal outdoor access', 1:'No outdoor space' },
+  storage:{ 10:'Large closets in every room, additional storage throughout', 9:'Great closets in all rooms, good additional storage', 8:'Good closets in all bedrooms, some additional storage', 7:'Decent closets, some additional storage', 6:'Decent closets, limited additional storage', 5:'Adequate closets, no additional storage', 4:'Small closets, no additional storage', 3:'Very limited closets', 2:'Minimal closet space', 1:'No meaningful storage' },
+  layout:{ 10:'Flows perfectly, great separation of spaces, no wasted space', 9:'Excellent flow, very minor inefficiencies', 8:'Good flow, minor inefficiencies', 7:'Works well, small compromises', 6:'Functional but some awkward or wasted space', 5:'Mostly functional, noticeable inefficiencies', 4:'Choppy or inefficient, requires compromise', 3:'Poor flow, significant awkward space', 2:'Very poor flow, hard to live in', 1:'Doesn\'t work for our lifestyle' },
+  kitchen:{ 10:'Large, open, great counter space, storage and appliances', 9:'Spacious, excellent counter and storage', 8:'Good size, solid counter space and storage', 7:'Good size, some limitations', 6:'Functional, limited counter or storage', 5:'Smaller but workable', 4:'Small, minimal counter space', 3:'Very small, cramped', 2:'Hard to cook in', 1:'Unusable' },
+  building:{ 10:'Single family home', 9:'Townhome', 8:'Duplex', 7:'Triplex or fourplex', 6:'Small complex, feels intimate', 5:'Medium complex, some character', 4:'Larger complex, feels impersonal', 3:'Large complex, cookie cutter', 2:'Very large complex', 1:'Doesn\'t suit our lifestyle' },
+  charm:{ 10:'Unique, full of character — Spanish, craftsman, 1920s etc', 9:'Lots of charm, strong architectural identity', 8:'Noticeable charm, real architectural detail', 7:'Good character, some nice touches', 6:'Some personality, not generic', 5:'Neutral with a few nice touches', 4:'Mostly neutral, minimal character', 3:'Generic, no distinguishing features', 2:'Cookie cutter, feels mass produced', 1:'Actively off-putting aesthetic' },
+  parking:{ 10:'Private garage, dedicated and secure', 9:'Shared garage, dedicated spot, secure', 8:'Carport, dedicated spot', 7:'Covered parking, assigned', 6:'Uncovered assigned spot on property', 5:'Gated lot, not assigned', 4:'Street parking, easy and consistent', 3:'Street parking, competitive', 2:'Permit required, limited availability', 1:'No reliable parking' },
+  location:{ 10:'Dream location — walkable, safe, everything nearby', 9:'Excellent location, minor compromises', 8:'Great location, very livable', 7:'Good location, some trade-offs', 6:'Decent location, a few issues', 5:'Acceptable, noticeable compromises', 4:'Below ideal, requires adjustment', 3:'Challenging location', 2:'Significant location issues', 1:'Doesn\'t work for our lifestyle' }
+};
+
+function getAffordabilityScore(rent) {
+  if (!rent) return null;
+  if (rent <= 3200) return 10;
+  if (rent <= 3400) return 9;
+  if (rent <= 3600) return 8;
+  if (rent <= 3800) return 7;
+  if (rent <= 4000) return 6;
+  if (rent <= 4200) return 5;
+  if (rent <= 4400) return 4;
+  if (rent <= 4600) return 3;
+  if (rent <= 4800) return 2;
+  return 1;
+}
+
+function getValueScore(rent, sqft) {
+  if (!rent||!sqft||sqft===0) return null;
+  const p=rent/sqft;
+  if (p<3.00) return 10; if (p<3.25) return 9; if (p<3.50) return 8;
+  if (p<3.75) return 7;  if (p<4.00) return 6; if (p<4.25) return 5;
+  if (p<4.50) return 4;  if (p<4.75) return 3; if (p<5.00) return 2;
+  return 1;
+}
+
+function getPriceScore(rent, sqft) {
+  const affordability = getAffordabilityScore(rent);
+  const value = getValueScore(rent, sqft);
+  if (affordability && value) return Math.round((affordability * 0.6) + (value * 0.4));
+  if (affordability) return affordability;
+  if (value) return value;
+  return null;
+}
+
+let apartments=[], weights={...DEFAULT_WEIGHTS}, currentUser='p1', editingId=null;
+
+function setSyncStatus(status) {
+  const dot=document.getElementById('sync-dot');
+  const txt=document.getElementById('sync-text');
+  if (status==='syncing') { dot.className='sync-dot syncing'; txt.textContent='Saving...'; }
+  else if (status==='ok') { dot.className='sync-dot'; txt.textContent='Synced'; }
+  else { dot.className='sync-dot syncing'; txt.textContent='Offline'; }
+}
+
+async function loadFromFirebase() {
+  setSyncStatus('syncing');
+  try {
+    const snap = await get(ref(db, 'ranker'));
+    if (snap.exists()) {
+      const d = snap.val();
+      apartments = d.apartments ? Object.values(d.apartments) : [];
+      weights = { ...DEFAULT_WEIGHTS, ...(d.weights||{}) };
+    }
+    setSyncStatus('ok');
+  } catch(e) { setSyncStatus('error'); }
+  renderAll();
+}
+
+async function saveToFirebase() {
+  setSyncStatus('syncing');
+  try {
+    const aptObj = {};
+    apartments.forEach(a => { aptObj[a.id] = a; });
+    await set(ref(db, 'ranker'), { apartments: aptObj, weights });
+    setSyncStatus('ok');
+  } catch(e) { setSyncStatus('error'); }
+}
+
+// Live sync — listen for changes from the other partner
+onValue(ref(db, 'ranker'), (snap) => {
+  if (snap.exists()) {
+    const d = snap.val();
+    apartments = d.apartments ? Object.values(d.apartments) : [];
+    weights = { ...DEFAULT_WEIGHTS, ...(d.weights||{}) };
+    renderAll();
+    setSyncStatus('ok');
+  }
+}, { onlyOnce: false });
+
+window.loadFromFirebase = loadFromFirebase;
+
+function calcScore(scores) {
+  let total=0,wSum=0;
+  CATEGORIES.forEach(c=>{ const w=weights[c.id]||1,s=(scores||{})[c.id]||0; total+=s*w; wSum+=w; });
+  return wSum?total/wSum:0;
+}
+
+function combinedScore(apt) {
+  const h1=apt.scores_p1&&Object.values(apt.scores_p1).some(v=>v>0);
+  const h2=apt.scores_p2&&Object.values(apt.scores_p2).some(v=>v>0);
+  if (h1&&h2) return (calcScore(apt.scores_p1)+calcScore(apt.scores_p2))/2;
+  if (h1) return calcScore(apt.scores_p1);
+  if (h2) return calcScore(apt.scores_p2);
+  return 0;
+}
+
+function fmtScore(scores) {
+  if (!scores||!Object.values(scores).some(v=>v>0)) return '—';
+  return calcScore(scores).toFixed(1);
+}
+
+function renderAll() { renderList(); renderRankings(); renderWeights(); }
+
+function renderList() {
+  const el=document.getElementById('apt-list');
+  if (!apartments.length) {
+    el.innerHTML='<div class="empty-state"><div class="empty-icon">🏠</div>No apartments yet — add your first one below.</div>';
+    return;
+  }
+  el.innerHTML=apartments.map(a=>{
+    const sc1=fmtScore(a.scores_p1),sc2=fmtScore(a.scores_p2);
+    const hasBoth=sc1!=='—'&&sc2!=='—';
+    const diff=hasBoth?Math.abs(calcScore(a.scores_p1)-calcScore(a.scores_p2)):0;
+    const ppsf=a.rent&&a.sqft?(a.rent/a.sqft).toFixed(2):null;
+    return `<div class="apt-card" onclick="editApt('${a.id}')">
+      <div class="apt-card-top">
+        <div>
+          <div class="apt-name">${a.name}${diff>2?'<span class="diff-badge">big gap</span>':''}</div>
+          <div class="apt-sub">${[a.notes,ppsf?'$'+ppsf+'/sqft':null,a.sqft?a.sqft+' sqft':null].filter(Boolean).join(' · ')}</div>
+        </div>
+      </div>
+      <div class="scores-row">
+        <div class="score-pill"><span class="score-pill-label">Partner 1</span><span class="score-pill-val">${sc1}</span></div>
+        <div class="score-pill"><span class="score-pill-label">Partner 2</span><span class="score-pill-val">${sc2}</span></div>
+        ${hasBoth?`<div class="score-pill combined"><span class="score-pill-label">Combined</span><span class="score-pill-val">${combinedScore(a).toFixed(1)}</span></div>`:''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderRankings() {
+  const body=document.getElementById('rankings-body');
+  if (!apartments.length) {
+    body.innerHTML='<tr><td colspan="6" style="text-align:center;color:#aaa;padding:2rem;">No apartments scored yet.</td></tr>';
+    return;
+  }
+  const sorted=[...apartments].map(a=>({...a,comb:combinedScore(a)})).sort((a,b)=>b.comb-a.comb);
+  body.innerHTML=sorted.map((a,i)=>{
+    const sc1=fmtScore(a.scores_p1),sc2=fmtScore(a.scores_p2);
+    const hasBoth=sc1!=='—'&&sc2!=='—';
+    const diff=hasBoth?Math.abs(calcScore(a.scores_p1)-calcScore(a.scores_p2)):0;
+    return `<tr>
+      <td class="rank-num">${i+1}</td>
+      <td>${a.name}${diff>2?'<span class="diff-badge">gap</span>':''}${a.notes?`<br><span style="font-size:12px;color:#aaa">${a.notes}</span>`:''}</td>
+      <td><strong>${hasBoth?a.comb.toFixed(1):(sc1!=='—'?sc1:sc2)}</strong></td>
+      <td style="color:#888">${sc1}</td>
+      <td style="color:#888">${sc2}</td>
+      <td><div class="bar-wrap"><div class="bar-fill" style="width:${Math.round(a.comb*10)}%"></div></div></td>
+    </tr>`;
+  }).join('');
+}
+
+function renderWeights() {
+  const el=document.getElementById('weights-inputs');
+  el.innerHTML=CATEGORIES.map(c=>{
+    const w=weights[c.id]||1;
+    return `<div class="weight-row">
+      <span class="weight-label">${c.label}${c.auto?' <span style="font-size:10px;color:#3b82f6;font-weight:600;">AUTO</span>':''}</span>
+      <input type="range" min="1" max="5" step="0.5" value="${w}" oninput="updateWeight('${c.id}',this.value,this.nextElementSibling)" style="flex:1;" />
+      <span class="weight-val">${w}×</span>
+    </div>`;
+  }).join('');
+}
+
+window.updateWeight = function(id,val,display) { weights[id]=parseFloat(val); display.textContent=parseFloat(val)+'×'; };
+window.saveWeights = function() { saveToFirebase(); renderAll(); };
+window.resetWeights = function() { weights={...DEFAULT_WEIGHTS}; renderWeights(); saveToFirebase(); renderAll(); };
+
+window.setUser = function(u) {
+  currentUser=u;
+  document.getElementById('btn-p1').classList.toggle('active',u==='p1');
+  document.getElementById('btn-p2').classList.toggle('active',u==='p2');
+  const lbl=document.getElementById('scoring-as-label');
+  if (lbl) lbl.textContent=u==='p1'?'Partner 1 Scores':'Partner 2 Scores';
+  renderList();
+};
+
+window.updatePricePreview = function() {
+  const rent=parseFloat(document.getElementById('apt-rent').value);
+  const sqft=parseFloat(document.getElementById('apt-sqft').value);
+  const preview=document.getElementById('price-calc-preview');
+  const item=document.getElementById('score-item-price');
+  if (rent&&sqft) {
+    const ppsf=(rent/sqft).toFixed(2),score=getPriceScore(rent,sqft);
+    const aScore=getAffordabilityScore(rent),vScore=getValueScore(rent,sqft);
+    preview.textContent=`$${ppsf}/sqft · Affordability: ${aScore}/10, Value: ${vScore}/10 → Blended: ${score}/10`;
+    if (item) { item.querySelector('.cat-score').textContent=score; item.querySelector('.cat-desc').textContent=DESCRIPTORS.price[score]||''; }
+  } else { if(preview) preview.textContent=''; }
+};
+
+window.showAdd = function() {
+  editingId=null;
+  document.getElementById('apt-name-input').value='';
+  document.getElementById('apt-notes-input').value='';
+  document.getElementById('apt-rent').value='';
+  document.getElementById('apt-sqft').value='';
+  document.getElementById('price-calc-preview').textContent='';
+  document.getElementById('delete-btn').style.display='none';
+  buildScoreInputs({},null);
+  document.getElementById('add-form').style.display='block';
+  document.getElementById('add-form').scrollIntoView({behavior:'smooth'});
+};
+
+window.hideAdd = function() { editingId=null; document.getElementById('add-form').style.display='none'; };
+
+window.editApt = function(id) {
+  const apt=apartments.find(a=>a.id===id);
+  if (!apt) return;
+  editingId=id;
+  document.getElementById('apt-name-input').value=apt.name;
+  document.getElementById('apt-notes-input').value=apt.notes||'';
+  document.getElementById('apt-rent').value=apt.rent||'';
+  document.getElementById('apt-sqft').value=apt.sqft||'';
+  document.getElementById('delete-btn').style.display='inline-block';
+  const myScores=currentUser==='p1'?(apt.scores_p1||{}):(apt.scores_p2||{});
+  buildScoreInputs(myScores,apt);
+  window.updatePricePreview();
+  document.getElementById('add-form').style.display='block';
+  document.getElementById('add-form').scrollIntoView({behavior:'smooth'});
+};
+
+window.deleteApt = function() {
+  if (!editingId) return;
+  if (!confirm('Delete this apartment?')) return;
+  apartments=apartments.filter(a=>a.id!==editingId);
+  saveToFirebase();
+  window.hideAdd();
+  renderAll();
+};
+
+function buildScoreInputs(scores,apt) {
+  const lbl=document.getElementById('scoring-as-label');
+  if (lbl) lbl.textContent=currentUser==='p1'?'Partner 1 Scores':'Partner 2 Scores';
+  const rent=apt?apt.rent:null,sqft=apt?apt.sqft:null;
+  document.getElementById('score-inputs').innerHTML=CATEGORIES.map(c=>{
+    if (c.auto) {
+      const s=getPriceScore(rent,sqft)||scores[c.id]||5;
+      return `<div class="score-item auto" id="score-item-${c.id}">
+        <div class="score-item-top"><span class="cat-name">${c.label}</span><span class="cat-score">${s}</span></div>
+        <div class="auto-tag">⚡ Auto-calculated from $/sqft</div>
+        <div class="cat-desc">${DESCRIPTORS[c.id][s]||''}</div>
+      </div>`;
+    }
+    const val=scores[c.id]!==undefined?scores[c.id]:5;
+    const desc=(DESCRIPTORS[c.id]||{})[val]||'';
+    return `<div class="score-item">
+      <div class="score-item-top"><span class="cat-name">${c.label}</span><span class="cat-score" id="sv-${c.id}">${val}</span></div>
+      <div class="cat-desc" id="desc-${c.id}">${desc}</div>
+      <input type="range" min="1" max="10" step="1" value="${val}" data-cat="${c.id}"
+        oninput="document.getElementById('sv-'+this.dataset.cat).textContent=this.value;const d=DESCRIPTORS[this.dataset.cat];if(d)document.getElementById('desc-'+this.dataset.cat).textContent=d[parseInt(this.value)]||'';" />
+      <div class="cat-weight">weight: ${weights[c.id]||1}×</div>
+    </div>`;
+  }).join('');
+}
+
+window.saveApt = function() {
+  const name=document.getElementById('apt-name-input').value.trim();
+  if (!name) { alert('Please enter a name.'); return; }
+  const notes=document.getElementById('apt-notes-input').value.trim();
+  const rent=parseFloat(document.getElementById('apt-rent').value)||null;
+  const sqft=parseFloat(document.getElementById('apt-sqft').value)||null;
+  const scores={};
+  CATEGORIES.forEach(c=>{
+    if (c.auto) { scores[c.id]=getPriceScore(rent,sqft)||5; }
+    else { const el=document.querySelector(`#score-inputs input[data-cat="${c.id}"]`); if(el) scores[c.id]=parseInt(el.value); }
+  });
+  if (editingId) {
+    const idx=apartments.findIndex(a=>a.id===editingId);
+    if (idx>=0) {
+      apartments[idx].name=name; apartments[idx].notes=notes; apartments[idx].rent=rent; apartments[idx].sqft=sqft;
+      if(currentUser==='p1') apartments[idx].scores_p1=scores; else apartments[idx].scores_p2=scores;
+    }
+  } else {
+    const apt={id:Date.now().toString(),name,notes,rent,sqft};
+    if(currentUser==='p1') apt.scores_p1=scores; else apt.scores_p2=scores;
+    apartments.push(apt);
+  }
+  saveToFirebase();
+  window.hideAdd();
+  renderAll();
+};
+
+window.showView = function(v,e) {
+  document.querySelectorAll('.view').forEach(el=>el.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(el=>el.classList.remove('active'));
+  document.getElementById('view-'+v).classList.add('active');
+  e.target.classList.add('active');
+  if(v==='rankings') renderRankings();
+};
+
+// Make DESCRIPTORS available globally for inline event handlers
+window.DESCRIPTORS = DESCRIPTORS;
+
+// Initial load
+loadFromFirebase();
+</script>
+</body>
+</html>
